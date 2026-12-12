@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Mixoria — interactive Mixture-of-Experts (MoE) transformer lab: sparse top-k routing, Switch-style load balancing, expert utilisation and token→expert assignment for a tiny sparse LLM in the browser."
+    />
+    <meta name="theme-color" content="#05070f" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Mixoria · Mixture-of-Experts Routing Lab</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./favicon.svg" alt="" class="logo" width="34" height="34" />
+        <div>
+          <div class="brand-name">MIXORIA</div>
+          <div class="brand-sub" data-i18n="tagline">Mixture-of-Experts Routing Lab</div>
+        </div>
+      </div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="route" data-i18n="tabRoute">Routing</button>
+        <button class="tab" data-tab="train" data-i18n="tabTrain">Train</button>
+        <button class="tab" data-tab="generate" data-i18n="tabGenerate">Generate</button>
+      </nav>
+      <div class="status-pill" id="status" data-i18n="loading">ready</div>
+      <div class="top-actions">
+        <a class="btn ghost" href="https://github.com/ziyiyang2000/mixoria" target="_blank" rel="noopener"
+          >GitHub</a
+        >
+        <button id="lang" class="btn ghost">中文</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="view" id="view-route">
+        <div class="grid route-grid">
+          <section class="card">
+            <div class="card-head"><h2 data-i18n="prompt">Prompt / context</h2></div>
+            <label class="field"
+              ><span data-i18n="corpus">Corpus</span>
+              <select id="corpus">
+                <option value="stories" data-i18n="stories">Tiny stories</option>
+                <option value="code" data-i18n="code">Python snippets</option>
+                <option value="names" data-i18n="names">Invented names</option>
+              </select>
+            </label>
+            <textarea id="prompt" rows="5" spellcheck="false"></textarea>
+            <div class="row">
+              <label class="field slider"
+                ><span data-i18n="experts">Experts</span>
+                <input id="n-expert" type="range" min="2" max="8" step="1" value="4" /><output
+                  id="n-expert-val"
+                  >4</output
+                >
+              </label>
+              <label class="field slider"
+                ><span data-i18n="topk">Top-k</span>
+                <input id="topk" type="range" min="1" max="4" step="1" value="2" /><output id="topk-val"
+                  >2</output
+                >
+              </label>
+            </div>
+            <div class="row">
+              <label class="field slider"
+                ><span data-i18n="aux">Aux loss coef</span>
+                <input id="aux" type="range" min="0" max="0.2" step="0.005" value="0.02" /><output
+                  id="aux-val"
+                  >0.020</output
+                >
+              </label>
+              <label class="field inline"
+                ><span data-i18n="layer">Layer</span
+                ><select id="layer"></select
+              ></label>
+            </div>
+            <div class="row">
+              <button id="rebuild" class="btn">Rebuild model</button>
+              <button id="forward" class="btn primary" data-i18n="runForward">Run forward</button>
+            </div>
+            <dl class="kv" id="metrics"></dl>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="assignment">Token → expert assignment</h2>
+            <canvas id="assign" width="560" height="360"></canvas>
+            <div class="hint" data-i18n="assignmentHint"></div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="utilisation">Expert utilisation</h2>
+            <canvas id="util" width="520" height="200"></canvas>
+            <div class="hint" data-i18n="utilHint"></div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="energy">Expert activation energy</h2>
+            <canvas id="energy" width="520" height="200"></canvas>
+            <div class="hint" data-i18n="energyHint"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-train">
+        <div class="grid route-grid">
+          <section class="card">
+            <h2 data-i18n="tabTrain">Train</h2>
+            <label class="field slider"
+              ><span data-i18n="steps">Steps</span>
+              <input id="train-steps" type="range" min="5" max="100" step="5" value="30" /><output
+                id="train-steps-val"
+                >30</output
+              >
+            </label>
+            <label class="field slider"
+              ><span data-i18n="lr">Learning rate</span>
+              <input id="lr" type="range" min="0.005" max="0.2" step="0.005" value="0.05" /><output
+                id="lr-val"
+                >0.050</output
+              >
+            </label>
+            <button id="train" class="btn primary" data-i18n="trainBtn">Train steps</button>
+            <dl class="kv" id="train-metrics"></dl>
+            <div class="hint" data-i18n="lossHint"></div>
+          </section>
+          <section class="card">
+            <h2 data-i18n="lossCurve">Loss curves</h2>
+            <canvas id="loss" width="560" height="280"></canvas>
+          </section>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-generate">
+        <div class="grid route-grid">
+          <section class="card">
+            <h2 data-i18n="tabGenerate">Generate</h2>
+            <label class="field"
+              ><span data-i18n="prompt">Prompt / context</span>
+              <textarea id="gen-prompt" rows="3" spellcheck="false"></textarea>
+            </label>
+            <label class="field slider"
+              ><span data-i18n="temperature">Temperature</span>
+              <input id="temp" type="range" min="0.2" max="1.5" step="0.05" value="0.8" /><output
+                id="temp-val"
+                >0.80</output
+              >
+            </label>
+            <label class="field slider"
+              ><span data-i18n="maxTokens">Max tokens</span>
+              <input id="gen-len" type="range" min="5" max="80" step="5" value="40" /><output id="gen-len-val"
+                >40</output
+              >
+            </label>
+            <button id="generate" class="btn primary" data-i18n="generateBtn">Generate</button>
+          </section>
+          <section class="card">
+            <h2 data-i18n="output">Output</h2>
+            <div class="gen-output" id="gen-output"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <footer class="foot" data-i18n="footer"></footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
