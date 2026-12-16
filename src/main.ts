@@ -1,5 +1,5 @@
 import "./style.css";
-import { CORPORA, buildVocab, encode, decode, type CorpusId } from "./lm/data";
+import { CORPORA, buildVocab, encode, encodeSkipping, decode, type CorpusId } from "./lm/data";
 import {
   createModel,
   forward,
@@ -25,7 +25,36 @@ const state = {
   trace: null as ForwardTrace | null,
   train: createTrainState() as TrainState,
   layer: 0,
+  promptNote: null as null | { skipped: number; tooShort: boolean },
+  genNote: null as null | { skipped: number; fallback: boolean },
 };
+
+function showNote(id: string, text: string) {
+  const el = $(id);
+  el.textContent = text;
+  el.hidden = text.length === 0;
+}
+
+function skippedText(skipped: number): string {
+  return t(state.lang, "skippedChars").replace("{n}", String(skipped));
+}
+
+function renderPromptNote() {
+  const n = state.promptNote;
+  if (!n) return showNote("prompt-note", "");
+  const text = n.tooShort
+    ? `${skippedText(n.skipped)} ${t(state.lang, "skippedTooShort")}`
+    : skippedText(n.skipped);
+  showNote("prompt-note", text);
+}
+
+function renderGenNote() {
+  const n = state.genNote;
+  if (!n) return showNote("gen-note", "");
+  const parts = [skippedText(n.skipped)];
+  if (n.fallback) parts.push(t(state.lang, "skippedFallback"));
+  showNote("gen-note", parts.join(" "));
+}
 
 function showTab(name: string) {
   document
@@ -82,6 +111,8 @@ function rebuildModel() {
     42,
   );
   state.train = createTrainState();
+  state.genNote = null;
+  renderGenNote();
   const layerSel = $<HTMLSelectElement>("layer");
   layerSel.innerHTML = "";
   for (let L = 0; L < state.model.cfg.nLayer; L++) {
@@ -101,13 +132,14 @@ function rebuildModel() {
 function runForward() {
   if (!state.model) return;
   const raw = ($("prompt") as HTMLTextAreaElement).value;
-  let ids: number[];
-  try {
-    ids = encode(raw.slice(0, state.model.cfg.blockSize), state.stoi);
-  } catch {
-    ids = encode(currentText().slice(0, 40), state.stoi);
+  const { ids, skipped } = encodeSkipping(raw.slice(0, state.model.cfg.blockSize), state.stoi);
+  if (ids.length < 2) {
+    state.promptNote = skipped > 0 ? { skipped, tooShort: true } : null;
+    renderPromptNote();
+    return;
   }
-  if (ids.length < 2) return;
+  state.promptNote = skipped > 0 ? { skipped, tooShort: false } : null;
+  renderPromptNote();
   const x = ids.slice(0, Math.min(ids.length, state.model.cfg.blockSize));
   const y = x.slice(1).concat(x[x.length - 1]!);
   state.trace = forward(state.model, x, y.slice(0, x.length));
@@ -181,19 +213,12 @@ $("train").onclick = () => {
 $("generate").onclick = () => {
   if (!state.model) return;
   const raw = ($("gen-prompt") as HTMLTextAreaElement).value;
-  let ids: number[];
-  try {
-    ids = encode(raw, state.stoi);
-  } catch {
-    ids = encode(
-      raw
-        .split("")
-        .filter((c) => state.stoi.has(c))
-        .join(""),
-      state.stoi,
-    );
-  }
-  if (ids.length === 0) ids = [0];
+  const encoded = encodeSkipping(raw, state.stoi);
+  const ids = encoded.ids;
+  const fallback = ids.length === 0 && encoded.skipped > 0;
+  if (ids.length === 0) ids.push(0);
+  state.genNote = encoded.skipped > 0 ? { skipped: encoded.skipped, fallback } : null;
+  renderGenNote();
   const rng = new Random(Date.now() % 100000);
   const maxNew = Number(genLenEl.value);
   const temp = Number(tempEl.value);
@@ -216,6 +241,8 @@ $("lang").onclick = () => {
     opt.textContent = state.lang === "zh" ? CORPORA[id].zh : CORPORA[id].en;
   }
   renderRoute();
+  renderPromptNote();
+  renderGenNote();
 };
 
 applyLang(state.lang);

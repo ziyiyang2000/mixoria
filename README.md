@@ -30,7 +30,7 @@ Inspect token→expert assignment heatmaps, expert utilisation, activation energ
 - **Routing microscope** — token×expert probability heatmap with top-`k` outlines, utilisation bars vs the `1/E` target, and per-expert activation energy.
 - **Tiny decoder-only transformer** — causal multi-head attention, pre-norm blocks, GELU expert MLPs, character vocabulary.
 - **Trainable in-browser** — exact CE gradient on the LM head / embeddings plus analytic router updates and gated expert nudges; loss curves for total / CE / aux.
-- **Bilingual UI** — English and 中文.
+- **Bilingual UI** — English and 中文. If a routing prompt or generation prompt contains characters outside the selected corpus vocabulary, those characters are skipped and the page reports how many were skipped, instead of silently replacing the routing prompt with the corpus text.
 - **Zero runtime dependencies** — TypeScript + Canvas 2D, deployed to GitHub Pages by CI.
 
 ## Architecture

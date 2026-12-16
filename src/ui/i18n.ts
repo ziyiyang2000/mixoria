@@ -44,6 +44,10 @@ const dict = {
     stories: "Tiny stories",
     code: "Python snippets",
     names: "Invented names",
+    skippedChars: "Skipped {n} character(s) that are not in this corpus vocabulary.",
+    skippedTooShort: "Fewer than 2 characters remain in the vocabulary, so the routing view was not updated.",
+    skippedFallback:
+      "The prompt has no characters in this corpus vocabulary, so generation starts from the first vocabulary character.",
   },
   zh: {
     tagline: "混合专家路由实验室",
@@ -86,6 +90,9 @@ const dict = {
     stories: "微型故事",
     code: "Python 片段",
     names: "虚构名字",
+    skippedChars: "已跳过 {n} 个不在当前语料词表中的字符。",
+    skippedTooShort: "词表中剩余的字符少于 2 个，路由视图未更新。",
+    skippedFallback: "提示词里没有当前语料词表中的字符，生成从词表的第一个字符开始。",
   },
 } as const;
 

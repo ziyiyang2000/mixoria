@@ -17,6 +17,21 @@ export function encode(text: string, stoi: Map<string, number>): number[] {
   return ids;
 }
 
+/**
+ * Encode text, skipping characters outside the vocabulary instead of throwing.
+ * `skipped` counts the dropped characters so the UI can say so.
+ */
+export function encodeSkipping(text: string, stoi: Map<string, number>): { ids: number[]; skipped: number } {
+  const ids: number[] = [];
+  let skipped = 0;
+  for (const ch of text) {
+    const id = stoi.get(ch);
+    if (id === undefined) skipped++;
+    else ids.push(id);
+  }
+  return { ids, skipped };
+}
+
 export function decode(ids: number[], itos: string[]): string {
   return ids.map((i) => itos[i] ?? "?").join("");
 }

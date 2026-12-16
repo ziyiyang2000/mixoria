@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createModel, forward, parameterCount, sampleNext } from "../src/nn/model";
 import { Random } from "../src/moe/rng";
-import { buildVocab, encode, CORPORA } from "../src/lm/data";
+import { buildVocab, encode, encodeSkipping, CORPORA } from "../src/lm/data";
 import { createTrainState, trainStep } from "../src/lm/train";
 import { moeForward, initExpert } from "../src/nn/experts";
 import { initRouterWeights } from "../src/moe/router";
@@ -105,5 +105,15 @@ describe("Mixoria MoE model", () => {
     const r = moeForward(block, x, T);
     expect(r.expertEnergy.length).toBe(E);
     expect(loadImbalance(r.decision.loadFraction)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("vocabulary encoding", () => {
+  it("skips characters outside the vocabulary and counts them", () => {
+    const { stoi } = buildVocab("abc ");
+    const kept = encodeSkipping("aXb c!", stoi);
+    expect(kept.ids).toEqual(encode("ab c", stoi));
+    expect(kept.skipped).toBe(2);
+    expect(encodeSkipping("ABC", stoi)).toEqual({ ids: [], skipped: 3 });
   });
 });
