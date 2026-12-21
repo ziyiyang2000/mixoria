@@ -8,7 +8,7 @@ import {
   type MixoriaModel,
   type ForwardTrace,
 } from "./nn/model";
-import { createTrainState, trainStep, type TrainState } from "./lm/train";
+import { createTrainState, nextWindowStart, trainStep, type TrainState } from "./lm/train";
 import { loadImbalance } from "./moe/router";
 import { Random } from "./moe/rng";
 import { applyLang, t, type Lang } from "./ui/i18n";
@@ -201,7 +201,7 @@ $("train").onclick = () => {
   const steps = Number(stepsEl.value);
   const lr = Number(lrEl.value);
   for (let s = 0; s < steps; s++) {
-    const start = (s * 5) % Math.max(1, ids.length - block - 1);
+    const start = nextWindowStart(state.train, ids.length, block);
     const x = ids.slice(start, start + block);
     const y = ids.slice(start + 1, start + block + 1);
     if (x.length < 2) continue;

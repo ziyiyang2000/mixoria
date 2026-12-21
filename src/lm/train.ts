@@ -24,10 +24,24 @@ export interface TrainState {
   ceHistory: number[];
   auxHistory: number[];
   imbalanceHistory: number[];
+  /** Next training-window start; advances by one token per step and wraps around. */
+  cursor: number;
+}
+
+/**
+ * Start offset of the next training window of `block` tokens in `length` ids.
+ * Advances the cursor by one so consecutive steps see consecutive windows and
+ * every window is eventually used, whatever the corpus length.
+ */
+export function nextWindowStart(state: TrainState, length: number, block: number): number {
+  const span = Math.max(1, length - block - 1);
+  const start = state.cursor % span;
+  state.cursor = (start + 1) % span;
+  return start;
 }
 
 export function createTrainState(): TrainState {
-  return { step: 0, lossHistory: [], ceHistory: [], auxHistory: [], imbalanceHistory: [] };
+  return { step: 0, lossHistory: [], ceHistory: [], auxHistory: [], imbalanceHistory: [], cursor: 0 };
 }
 
 export function trainStep(

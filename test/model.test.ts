@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createModel, forward, parameterCount, sampleNext } from "../src/nn/model";
 import { Random } from "../src/moe/rng";
 import { buildVocab, encode, encodeSkipping, CORPORA } from "../src/lm/data";
-import { createTrainState, trainStep } from "../src/lm/train";
+import { createTrainState, nextWindowStart, trainStep } from "../src/lm/train";
 import { moeForward, initExpert } from "../src/nn/experts";
 import { initRouterWeights } from "../src/moe/router";
 import { loadImbalance } from "../src/moe/router";
@@ -115,5 +115,17 @@ describe("vocabulary encoding", () => {
     expect(kept.ids).toEqual(encode("ab c", stoi));
     expect(kept.skipped).toBe(2);
     expect(encodeSkipping("ABC", stoi)).toEqual({ ids: [], skipped: 3 });
+  });
+});
+
+describe("training windows", () => {
+  it("advances one token per step and eventually covers every window", () => {
+    // Python snippets corpus: 130 characters, block 24, so 105 possible starts.
+    const state = createTrainState();
+    const starts: number[] = [];
+    for (let s = 0; s < 105; s++) starts.push(nextWindowStart(state, 130, 24));
+    expect(starts.slice(0, 4)).toEqual([0, 1, 2, 3]);
+    expect(new Set(starts).size).toBe(105);
+    expect(nextWindowStart(state, 130, 24)).toBe(0);
   });
 });
