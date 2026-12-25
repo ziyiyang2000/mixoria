@@ -122,6 +122,10 @@ function rebuildModel() {
     layerSel.appendChild(o);
   }
   state.layer = 0;
+  // A rebuilt model starts from scratch, so drop the previous model's loss
+  // curve, training metrics and generated text.
+  $("gen-output").textContent = "";
+  renderLoss();
   $("prompt").textContent = "";
   ($("prompt") as HTMLTextAreaElement).value = text.trim().slice(0, 120);
   ($("gen-prompt") as HTMLTextAreaElement).value = text.trim().slice(0, 40);
